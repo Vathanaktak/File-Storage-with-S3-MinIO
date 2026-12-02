@@ -1,0 +1,4 @@
+fastapi[standard]>=0.115
+boto3>=1.35
+python-multipart>=0.0.9
+pydantic-settings>=2.4

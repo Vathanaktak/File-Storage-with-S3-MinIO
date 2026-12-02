@@ -1,0 +1,414 @@
+{
+  "info": {
+    "_postman_id": "8e3b9f10-4c7d-4a2b-9f1a-6d5e8c3b2a10",
+    "name": "File Storage API (MinIO / FastAPI)",
+    "description": "Postman collection for the FastAPI + MinIO (S3) File Storage microservice assignment.\n\n### Quick Start\n1. Run **1. Core Endpoints → Upload File** and select any local file in Body → form-data → `file`.\n2. The response script automatically saves `{{file_key}}` and `{{presigned_url}}` to Collection Variables.\n3. Run **Download File**, **Get Presigned URL**, and **Delete File** directly without manual copy-pasting.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8000",
+      "type": "string"
+    },
+    {
+      "key": "file_key",
+      "value": "example_key_photo.png",
+      "type": "string"
+    },
+    {
+      "key": "presigned_url",
+      "value": "http://localhost:9000/uploads/example_key_photo.png",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Core Endpoints",
+      "description": "Main CRUD operations for uploading, downloading, presigning, and deleting files in MinIO.",
+      "item": [
+        {
+          "name": "API Root",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                ""
+              ]
+            },
+            "description": "Verify the FastAPI server is running."
+          },
+          "response": []
+        },
+        {
+          "name": "Upload File",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 201 Created', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "if (pm.response.code === 201) {",
+                  "    const data = pm.response.json();",
+                  "    pm.collectionVariables.set('file_key', data.key);",
+                  "    pm.collectionVariables.set('presigned_url', data.download_url);",
+                  "    console.log('Saved file_key:', data.key);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "description": "Select a non-empty file (<= 10 MB) to upload",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/files/upload",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "files",
+                "upload"
+              ]
+            },
+            "description": "Upload a file to the `uploads` MinIO bucket (`201 Created`). Automatically stores `key` in `{{file_key}}` and `download_url` in `{{presigned_url}}`."
+          },
+          "response": []
+        },
+        {
+          "name": "Download File (Stream)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/files/{{file_key}}?presigned=false",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "files",
+                "{{file_key}}"
+              ],
+              "query": [
+                {
+                  "key": "presigned",
+                  "value": "false",
+                  "description": "Stream the file directly instead of returning a presigned URL"
+                }
+              ]
+            },
+            "description": "Streams the uploaded file directly from FastAPI (`Content-Disposition: attachment`). Tip: Use **Send and Download** in Postman to save the file locally."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Presigned Download URL",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "if (pm.response.code === 200) {",
+                  "    const data = pm.response.json();",
+                  "    pm.collectionVariables.set('presigned_url', data.url);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/files/{{file_key}}?presigned=true&expires=600",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "files",
+                "{{file_key}}"
+              ],
+              "query": [
+                {
+                  "key": "presigned",
+                  "value": "true",
+                  "description": "Return a temporary presigned S3/MinIO URL"
+                },
+                {
+                  "key": "expires",
+                  "value": "600",
+                  "description": "Expiration time in seconds (60 - 604800)"
+                }
+              ]
+            },
+            "description": "Generates a temporary presigned URL (`expires` between `60` and `604800` seconds) and saves it to `{{presigned_url}}`."
+          },
+          "response": []
+        },
+        {
+          "name": "Download via Presigned URL (Direct from MinIO)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{presigned_url}}",
+              "host": [
+                "{{presigned_url}}"
+              ]
+            },
+            "description": "Fetches the object directly from MinIO using the presigned URL stored in `{{presigned_url}}`."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete File",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200 OK', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Deleted flag is true', function () {",
+                  "    pm.expect(pm.response.json().deleted).to.eql(true);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/files/{{file_key}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "files",
+                "{{file_key}}"
+              ]
+            },
+            "description": "Deletes the file identified by `{{file_key}}` from the MinIO bucket."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "2. Validation & Error Handling",
+      "description": "Test cases covering 400, 404, and 422 validation/error responses.",
+      "item": [
+        {
+          "name": "Upload Missing File Field (422)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 422 Unprocessable Entity', function () {",
+                  "    pm.response.to.have.status(422);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": []
+            },
+            "url": {
+              "raw": "{{base_url}}/files/upload",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "files",
+                "upload"
+              ]
+            },
+            "description": "Sends a multipart request without the required `file` field (`422 Unprocessable Entity`)."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Non-Existent File (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 404 Not Found', function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/files/does_not_exist_12345.png",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "files",
+                "does_not_exist_12345.png"
+              ]
+            },
+            "description": "Requests a key that does not exist in the bucket (`404 Not Found`)."
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Non-Existent File (404)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 404 Not Found', function () {",
+                  "    pm.response.to.have.status(404);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/files/does_not_exist_12345.png",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "files",
+                "does_not_exist_12345.png"
+              ]
+            },
+            "description": "Attempts to delete a non-existent key (`404 Not Found`)."
+          },
+          "response": []
+        },
+        {
+          "name": "Presigned URL Invalid Expires < 60 (422)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 422 Unprocessable Entity', function () {",
+                  "    pm.response.to.have.status(422);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/files/{{file_key}}?presigned=true&expires=5",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "files",
+                "{{file_key}}"
+              ],
+              "query": [
+                {
+                  "key": "presigned",
+                  "value": "true"
+                },
+                {
+                  "key": "expires",
+                  "value": "5",
+                  "description": "Invalid (< 60 minimum)"
+                }
+              ]
+            },
+            "description": "Tests query validation when `expires` is outside `60–604800` (`422 Unprocessable Entity`)."
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}
